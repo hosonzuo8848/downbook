@@ -1,0 +1,7 @@
+artifacts_v5/
+artifacts_v6/
+out/
+*.zip
+scripts/__pycache__/
+__pycache__/
+*.pyc
