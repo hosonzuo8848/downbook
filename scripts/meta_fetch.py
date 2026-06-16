@@ -15,6 +15,9 @@ CFG = {
   "cambridge":   {"src":"lists/cambridge.csv",   "kind":"iiif"},
   "berlin_un":   {"src":"lists/berlin_un.csv",   "kind":"iiif"},
   "vietnam":     {"src":"lists/vietnam.csv",     "kind":"iiif"},
+  # === 2026-06-17 Step5 expand truthsource lib v2 (4784 -> ~46000) ===
+  "ndl_v2":             {"src":"lists/ndl_v2.csv",             "kind":"iiif"},
+  "kyodai_fujikawa_v2": {"src":"lists/kyodai_fujikawa_v2.csv", "kind":"iiif"},
 }
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
@@ -82,7 +85,7 @@ async def main():
     a = ap.parse_args()
     c = CFG[a.lib]
     rows = list(csv.DictReader(open(c["src"], encoding="utf-8-sig")))
-    print(f"[{a.lib}] {len(rows)} 行 sem={a.conc}", flush=True)
+    print(f"[{a.lib}] {len(rows)} rows sem={a.conc}", flush=True)
     os.makedirs("out", exist_ok=True)
     fh = open(f"out/{a.lib}_meta.jsonl", "w", encoding="utf-8", buffering=1)
     sem = asyncio.Semaphore(a.conc)
@@ -103,13 +106,22 @@ async def main():
             meta, st = await one(s, url, c["kind"], sem)
             done += 1
             if st != "ok": failed += 1
-            fh.write(json.dumps({"id":rid,"status":st,"meta":meta}, ensure_ascii=False) + "\n")
+            # Step5: top-level manifest_URL / canvas_count / label for downstream merge
+            rec = {
+                "id": rid,
+                "status": st,
+                "manifest_URL": url,
+                "canvas_count": meta.get("_canvas", -1) if isinstance(meta, dict) else -1,
+                "label": meta.get("_label", "") if isinstance(meta, dict) else "",
+                "meta": meta,
+            }
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
             if done % 500 == 0:
                 rate = done/(time.time()-t0); eta = (len(rows)-done)/rate if rate>0 else 0
-                print(f"  {done}/{len(rows)} 失败 {failed} {rate:.1f}/s ETA {eta/60:.1f}m", flush=True)
+                print(f"  {done}/{len(rows)} failed {failed} {rate:.1f}/s ETA {eta/60:.1f}m", flush=True)
         await asyncio.gather(*[task(r) for r in rows])
     fh.close()
-    print(f"[{a.lib}] 完 失败 {failed}/{done}", flush=True)
+    print(f"[{a.lib}] done failed {failed}/{done}", flush=True)
 
 if __name__ == "__main__":
     asyncio.run(main())

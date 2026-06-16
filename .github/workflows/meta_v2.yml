@@ -1,0 +1,23 @@
+name: meta_v2
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        lib: [ndl_v2, kyodai_fujikawa_v2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q aiohttp
+      - run: python scripts/meta_fetch.py --lib ${{ matrix.lib }} --conc 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meta-${{ matrix.lib }}
+          path: out/
+          retention-days: 14
